@@ -3015,7 +3015,7 @@ function beginFrame() {
     state === "map";
   const ox = fixed && viewW > VW ? Math.floor((viewW - VW) / 2) : 0;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = "#0a0e18";
+  ctx.fillStyle = "#10152a";
   ctx.fillRect(0, 0, cv.width, cv.height);
   ctx.setTransform(viewScale, 0, 0, viewScale, ox * viewScale, 0);
   ctx.imageSmoothingEnabled = false;
