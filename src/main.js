@@ -53,6 +53,9 @@ const PHASE2_START = 260;
 const TOWER_TX = 258;
 const VW = 320;
 const VH = 180;
+/** Largura lógica atual (no celular landscape expandimos, estilo Super Flávio). */
+let viewW = VW;
+const VIEW_W_MAX = 480;
 const SCALE = 2; // 640×360 no canvas
 const GROUND = 9; // topo da grama em tiles (y = 144); dirt embaixo
 const GROUND_Y = GROUND * T; // 144 — igual ao mockup do GDD
@@ -186,6 +189,8 @@ function pinMobileFrame() {
     stage.style.top = "";
     stage.style.width = "";
     stage.style.height = "";
+    stage.style.padding = "";
+    stage.style.boxSizing = "";
     document.body.classList.remove("is-land");
     return;
   }
@@ -194,11 +199,21 @@ function pinMobileFrame() {
   const top = vv?.offsetTop || 0;
   const w = vv?.width || window.innerWidth;
   const h = vv?.height || window.innerHeight;
+  const immersive = document.body.classList.contains("is-immersive");
+  // antes do Jogar: margem + safe-area (ícones não cortam). Immersive: cola na tela.
+  const padX = immersive
+    ? "0px"
+    : "max(10px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px))";
+  const padY = immersive
+    ? "0px"
+    : "max(8px, env(safe-area-inset-top, 0px), env(safe-area-inset-bottom, 0px))";
   stage.style.position = "fixed";
   stage.style.left = `${left}px`;
   stage.style.top = `${top}px`;
   stage.style.width = `${w}px`;
   stage.style.height = `${h}px`;
+  stage.style.boxSizing = "border-box";
+  stage.style.padding = `${padY} ${padX}`;
   document.body.classList.toggle("is-land", w > h);
   if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
 }
@@ -232,28 +247,39 @@ function fitIntegerScale() {
   pinMobileFrame();
   const embed = syncEmbedClass();
   const dpr = Math.max(1, Math.round(window.devicePixelRatio) || 1);
-  const touch = matchMedia("(hover: none) and (pointer: coarse)").matches;
+  // isTouchDevice cobre iPhone real + simulador (mouse do Mac)
+  const touch = typeof isTouchDevice === "function" ? isTouchDevice() : matchMedia("(pointer: coarse)").matches;
   const short = matchMedia("(max-height: 500px)").matches;
   const stage = document.querySelector(".stage");
   const bezel = document.querySelector(".bezel");
+  const frame = document.querySelector(".frame");
   const film = document.querySelector(".film");
   const touchBar = document.querySelector(".touch");
   const topbar = document.querySelector(".topbar");
   const hint = document.querySelector(".hint");
-  const { w: viewW, h: viewH } = viewportSize(embed);
-  const stageW = stage ? stage.clientWidth || viewW : viewW;
+  const { w: vpW, h: vpH } = viewportSize(embed);
+  const stageCs = stage ? getComputedStyle(stage) : null;
+  const stagePadX = stageCs
+    ? (parseFloat(stageCs.paddingLeft) || 0) + (parseFloat(stageCs.paddingRight) || 0)
+    : 0;
+  const stagePadY = stageCs
+    ? (parseFloat(stageCs.paddingTop) || 0) + (parseFloat(stageCs.paddingBottom) || 0)
+    : 0;
+  const stageW = stage ? Math.max(80, (stage.clientWidth || vpW) - stagePadX) : vpW;
+  const immersive = document.body.classList.contains("is-immersive");
   const bezelPad = bezel
-    ? (parseFloat(getComputedStyle(bezel).paddingLeft) || 0) * 2 + (embed || short ? 2 : 4)
+    ? (parseFloat(getComputedStyle(bezel).paddingLeft) || 0) * 2 + (embed || short || immersive ? 0 : 4)
     : touch
       ? 8
       : 28;
-  const immersive = document.body.classList.contains("is-immersive");
   const gap = immersive || embed ? 0 : touch || short ? 2 : 14;
   // body.is-opening / film visível — evita pegar `state` antes do init
   const opening = document.body.classList.contains("is-opening") || (film && !film.hidden);
+  const frameGap =
+    !immersive && !embed && frame ? parseFloat(getComputedStyle(frame).rowGap || getComputedStyle(frame).gap) || 10 : 0;
   const topbarFlow =
     !immersive && !embed && topbar && getComputedStyle(topbar).position !== "absolute"
-      ? chromeH(topbar)
+      ? chromeH(topbar) + frameGap
       : 0;
   // immersive/embed: film/touch overlay — não reservam altura
   const filmH =
@@ -265,7 +291,7 @@ function fitIntegerScale() {
   const touchH = immersive || embed || opening ? 0 : chromeH(touchBar);
   const extras =
     immersive || embed
-      ? 2
+      ? 0
       : topbarFlow +
         filmH +
         touchH +
@@ -273,16 +299,23 @@ function fitIntegerScale() {
         gap * (filmH || touchH ? 2 : 1) +
         (touch ? 4 : 24);
   const edgePad = immersive || embed ? 0 : bezelPad;
-  const availW = Math.max(80, Math.min(stageW, viewW) - edgePad);
-  const availH = Math.max(45, viewH - extras - edgePad);
-  const baseW = VW * SCALE;
+  const availW = Math.max(80, Math.min(stageW, vpW - stagePadX) - edgePad);
+  const availH = Math.max(45, vpH - stagePadY - extras - edgePad);
+  // Immersive: alarga a câmera no landscape (como Super Flávio 336→520) pra preencher a tela
+  if (immersive || (touch && availW / Math.max(1, availH) > VW / VH + 0.02)) {
+    const wide = Math.floor((VH * availW) / Math.max(1, availH));
+    viewW = Math.max(VW, Math.min(VIEW_W_MAX, wide));
+  } else {
+    viewW = VW;
+  }
+  const baseW = viewW * SCALE;
   const baseH = VH * SCALE;
   const ratio = Math.min(availW / baseW, availH / baseH);
-  // PC: ~65% (não ocupar a tela toda). Celular/iframe: cabe no espaço (adaptive).
-  const fit = touch
-    ? Math.max(0.15, Math.min(ratio, 2.5))
+  // Celular/immersive: preenche a área útil. PC: ~65%. Embed: quase cheio.
+  const fit = immersive || touch
+    ? Math.max(0.15, Math.min(ratio, 3))
     : embed
-      ? Math.max(0.15, Math.min(ratio * 0.92, 2.2))
+      ? Math.max(0.15, Math.min(ratio * 0.96, 2.5))
       : Math.max(0.3, Math.min(ratio, 1), ratio * 0.65);
 
   const k = Math.max(1, Math.ceil(fit * dpr));
@@ -304,8 +337,10 @@ function fitIntegerScale() {
   viewScale = SCALE * k;
   ctx.imageSmoothingEnabled = false;
 
-  // 2ª passagem: garante que nada vaze do iframe/viewport
-  if (touch || embed) {
+  if (topbar) topbar.style.width = "";
+
+  // 2ª passagem: só fora do immersive (lá o fit já maximiza)
+  if (!immersive && (touch || embed)) {
     requestAnimationFrame(() => {
       const bezelEl = document.querySelector(".bezel");
       const filmEl = document.querySelector(".film");
@@ -913,9 +948,9 @@ function clampCam(x) {
   // ~1/3 da tela (vê mais o que vem pela frente); no celular libera um pouco
   // a câmera à esquerda no começo pra não colar o herói na borda
   const touch = isTouchDevice();
-  const bias = Math.floor(VW / 3);
-  const camMin = touch ? min - Math.floor(VW * 0.2) : min;
-  const camMax = Math.max(min, worldEnd - VW);
+  const bias = Math.floor(viewW / 3);
+  const camMin = touch ? min - Math.floor(viewW * 0.2) : min;
+  const camMax = Math.max(min, worldEnd - viewW);
   return Math.max(camMin, Math.min(camMax, x - bias));
 }
 
@@ -1148,11 +1183,14 @@ function togglePlayPause() {
     keys.arrowright = false;
     keys.a = false;
     keys.d = false;
+  } else if (settingsOpen) {
+    closeSettings();
   }
   syncPauseBtn();
 }
 
 function syncPauseBtn() {
+  document.body.classList.toggle("is-paused", playPaused);
   const btn = document.getElementById("touch-pause");
   if (!btn) return;
   btn.textContent = playPaused ? "▶" : "❚❚";
@@ -1303,7 +1341,8 @@ function syncFilm() {
   if (filmBar) filmBar.hidden = true;
   document.body.classList.toggle("is-opening", opening && !gated);
   document.body.classList.toggle("is-playing", playing && !gated);
-  document.body.classList.toggle("is-touch", matchMedia("(hover: none) and (pointer: coarse)").matches);
+  document.body.classList.toggle("is-paused", playPaused && playing && !gated);
+  document.body.classList.toggle("is-touch", isTouchDevice());
   if (filmBar && wasHidden !== filmBar.hidden) fitIntegerScale();
 }
 
@@ -1354,12 +1393,13 @@ syncOrientHint();
 fitIntegerScale();
 
 addEventListener("pointerdown", (e) => {
+  if (e.target?.closest?.(".share-wa, a[href*='wa.me']")) return;
   if (gated) {
     if (e.target?.closest?.("#play-gate-btn, .gear, .settings")) return;
     return;
   }
   if (isOrientFreeze()) {
-    if (e.target?.closest?.(".gear, .settings")) return;
+    if (e.target?.closest?.(".gear, .settings, .share-wa")) return;
     return;
   }
   initAudio();
@@ -1766,7 +1806,7 @@ function updateWolves(dt) {
     if (w.estado === "negociando") {
       w.y = w.homeY - (Math.floor(time * 2 + w.homeX) % 2);
       w.talk -= dt;
-      const visible = w.x - cam > -20 && w.x - cam < VW + 20;
+      const visible = w.x - cam > -20 && w.x - cam < viewW + 20;
       if (visible && w.talk <= 0 && !msg) {
         w.talk = 2;
         say(w.lines[w.linei % w.lines.length], w);
@@ -1820,7 +1860,7 @@ function updateWolves(dt) {
 
     // perseguição: segue reto e só vira depois de sair da tela
     if (w.x + w.w < cam - 2) w.face = 1;
-    else if (w.x > cam + VW + 2) w.face = -1;
+    else if (w.x > cam + viewW + 2) w.face = -1;
     w.x += w.face * CFG.WOLF_SPEED * step;
     wolfOnGround(w, step);
 
@@ -1987,7 +2027,7 @@ function bubble(str, wx, wy, kind = "speech") {
   const tw = Math.ceil(Math.max(...shown.map((l) => ctx.measureText(l).width))) + 10;
   const th = shown.length * (size + 2) + 5;
   const ax = Math.round(wx - cam);
-  const bx = Math.round(kind === "caption" ? (VW - tw) / 2 : Math.max(4, Math.min(VW - tw - 4, ax - tw / 2)));
+  const bx = Math.round(kind === "caption" ? (viewW - tw) / 2 : Math.max(4, Math.min(viewW - tw - 4, ax - tw / 2)));
   const by = Math.round(kind === "caption" ? 30 : Math.max(30, wy - th - 7));
 
   // contorno com cantos arredondados (2px cortados) + sombra dura
@@ -2067,20 +2107,20 @@ function drawSky() {
   for (let i = 0; i < bands; i++) {
     const k = i / (bands - 1);
     ctx.fillStyle = rgb(top.map((v, n) => Math.round(v + (bot[n] - v) * k)));
-    ctx.fillRect(0, i * bh, VW, bh);
+    ctx.fillRect(0, i * bh, viewW, bh);
   }
 
   if (night) {
     for (let i = 0; i < 40; i++) {
-      const sx = (i * 73 + Math.floor(cam * 0.05)) % VW;
+      const sx = (i * 73 + Math.floor(cam * 0.05)) % viewW;
       const sy = (i * 37) % 70 + 4;
       if ((i + Math.floor(time * 2)) % 7) fill(sx, sy, 1, 1, PAL.W);
     }
-    disc(280, 26, 9, PAL.L);
-    disc(284, 23, 8, rgb(top));
+    disc(viewW * 0.88, 26, 9, PAL.L);
+    disc(viewW * 0.88 + 4, 23, 8, rgb(top));
   } else {
     // sol desce conforme a fase (no entardecer fica atrás das colinas)
-    const sunX = VW * 0.78 - progress * 40;
+    const sunX = viewW * 0.78 - progress * 40;
     const sunY = 36 + progress * 88;
     const r = Math.round(16 - progress * 3);
     disc(sunX, sunY, r + 3, "#ffe7a0");
@@ -2089,7 +2129,7 @@ function drawSky() {
     // nuvens decorativas só de manhã — na usina/CO₂ viravam faixas cinza estranhas
     if (p.x < 80 * T) {
       for (let i = 0; i < 4; i++) {
-        const cx = Math.round(((i * 110 - cam * 0.12) % (VW + 80)) - 20);
+        const cx = Math.round(((i * 110 - cam * 0.12) % (viewW + 80)) - 20);
         const cy = 26 + (i % 3) * 12;
         fill(cx + 8, cy, 22, 6, PAL.W);
         fill(cx + 4, cy + 4, 30, 6, PAL.W);
@@ -2102,19 +2142,19 @@ function drawSky() {
   const oFar = cam * 0.15;
   const far = rgb(mixStops(HILL_FAR, p.x));
   ctx.fillStyle = far;
-  for (let x = 0; x < VW; x++) {
+  for (let x = 0; x < viewW; x++) {
     const h = Math.round(26 + 8 * Math.sin((x + oFar) / 28) + 5 * Math.sin((x + oFar) / 11));
     ctx.fillRect(x, GROUND_Y - h, 1, h);
   }
   const oNear = cam * 0.35;
   const near = rgb(mixStops(HILL_NEAR, p.x));
   ctx.fillStyle = near;
-  for (let x = 0; x < VW; x++) {
+  for (let x = 0; x < viewW; x++) {
     const h = Math.round(12 + 5 * Math.sin((x + oNear) / 19) + 3 * Math.sin((x + oNear) / 7));
     ctx.fillRect(x, GROUND_Y - h, 1, h);
   }
   // continua a cor da colina até embaixo — buracos mostram o fundo (verde/roxo), não o céu azul
-  fill(0, GROUND_Y, VW, VH - GROUND_Y, near);
+  fill(0, GROUND_Y, viewW, VH - GROUND_Y, near);
 }
 
 function drawGroundTile(x) {
@@ -2135,7 +2175,7 @@ function drawGroundTile(x) {
 function drawGround() {
   const phaseMinX = phase === 2 ? PHASE2_START : 0;
   const x0 = Math.floor(cam / T) - 1;
-  const x1 = Math.floor((cam + VW) / T) + 1;
+  const x1 = Math.floor((cam + viewW) / T) + 1;
   for (let x = x0; x <= x1; x++) {
     if (x >= MAP_W) continue;
     // padding da câmera no celular (cam < início da fase): chão contínuo, sem “corte”
@@ -2158,7 +2198,7 @@ function drawGround() {
 
 function drawPlant(tx) {
   const ux = tx * T - cam;
-  if (ux > VW || ux + 36 < 0) return;
+  if (ux > viewW || ux + 36 < 0) return;
   fill(ux, GROUND_Y - 40, 36, 40, PAL.B);
   fill(ux + 4, GROUND_Y - 34, 8, 8, PAL.Y);
   fill(ux + 16, GROUND_Y - 34, 8, 8, PAL.Y);
@@ -2181,7 +2221,7 @@ function drawDecor() {
 
   // turbinas C
   const spinning = mixSky(p.x)[0] >= 60;
-  if (cam < 270 * T && cam + VW > 170 * T) {
+  if (cam < 270 * T && cam + viewW > 170 * T) {
     [185, 205, 225, 245].forEach((tx, i) => {
       drawTurbine(ctx, tx * T, GROUND_Y - 48, spinning ? time * 2.5 + i : i, cam);
     });
@@ -2248,21 +2288,22 @@ function drawHud() {
     drawSprite(ctx, filled || blink ? SPR.battery.full : SPR.battery.empty, 76 + i * 13, 14, 0);
   }
 
-  // progresso da fase atual
+  // progresso da fase atual (ancorado à direita — acompanha viewW expandida)
   const span0 = phase === 2 ? PHASE2_START * T : 0;
   const span1 = phase === 2 ? SUB_X : TOWER_TX * T;
-  fill(217, 8, 94, 8, PAL.K);
+  const barX = viewW - 102;
+  fill(barX - 1, 8, 94, 8, PAL.K);
   for (let x = 0; x < 92; x++) {
     const world = span0 + (x / 91) * (span1 - span0);
     let col = mixSky(world);
     if (col[0] < 40) col = [45, 52, 96];
     ctx.fillStyle = rgb(col);
-    ctx.fillRect(218 + x, 9, 1, 6);
+    ctx.fillRect(barX + x, 9, 1, 6);
   }
   const mark = Math.min(1, Math.max(0, (p.x - span0) / (span1 - span0)));
-  fill(218 + mark * 92, 6, 3, 12, PAL.W);
-  fill(308, 7, 5, 4, PAL.Y);
-  fill(309, 6, 1, 10, PAL.W);
+  fill(barX + mark * 92, 6, 3, 12, PAL.W);
+  fill(viewW - 12, 7, 5, 4, PAL.Y);
+  fill(viewW - 11, 6, 1, 10, PAL.W);
 }
 
 function drawGoalTower() {
@@ -2396,11 +2437,11 @@ function introSky(night) {
   for (let i = 0; i < 12; i++) {
     const k = i / 11;
     ctx.fillStyle = rgb(top.map((v, n) => Math.round(v + (bot[n] - v) * k)));
-    ctx.fillRect(0, i * 15, VW, 15);
+    ctx.fillRect(0, i * 15, viewW, 15);
   }
   if (night) {
     for (let i = 0; i < 16; i++) {
-      if ((i + Math.floor(time * 2)) % 5) fill((i * 47 + 12) % VW, 38 + (i * 23) % 52, 1, 1, PAL.W);
+      if ((i + Math.floor(time * 2)) % 5) fill((i * 47 + 12) % viewW, 38 + (i * 23) % 52, 1, 1, PAL.W);
     }
     disc(104, 46, 7, PAL.L);
     disc(107, 44, 6, rgb(top));
@@ -2409,11 +2450,11 @@ function introSky(night) {
 
 function introGround(night) {
   ctx.fillStyle = night ? "#3c3560" : "#7aa884";
-  for (let x = 0; x < VW; x++) {
+  for (let x = 0; x < viewW; x++) {
     const h = Math.round(7 + 4 * Math.sin(x / 24) + 2 * Math.sin(x / 9));
     ctx.fillRect(x, INTRO_FEET - h, 1, h);
   }
-  for (let x = 0; x < VW; x += T) drawSprite(ctx, SPR.grass.f1, x, INTRO_FEET, 0);
+  for (let x = 0; x < viewW; x += T) drawSprite(ctx, SPR.grass.f1, x, INTRO_FEET, 0);
 }
 
 /** Lampião no tamanho do jogo. Parado usa o sprite idle; o pulo usa o do ar. */
@@ -2576,41 +2617,41 @@ function drawIntro() {
   introGround(night);
   introScene(lesson.scene);
 
-  fill(0, 0, VW, 13, "#2f3f6e");
-  fill(0, 13, VW, 1, PAL.K);
+  fill(0, 0, viewW, 13, "#2f3f6e");
+  fill(0, 13, viewW, 1, PAL.K);
   text(lesson.kicker, 8, 10, 8, PAL.Y, "left");
-  text(`${introIdx + 1}/${LESSONS.length}`, VW - 8, 10, 8, PAL.G, "right");
-  fill(0, 14, VW, 16, "#1b2242");
-  text(lesson.title, VW / 2, 26, 11, PAL.W);
-  fill(0, 30, VW, 1, PAL.K);
+  text(`${introIdx + 1}/${LESSONS.length}`, viewW - 8, 10, 8, PAL.G, "right");
+  fill(0, 14, viewW, 16, "#1b2242");
+  text(lesson.title, viewW / 2, 26, 11, PAL.W);
+  fill(0, 30, viewW, 1, PAL.K);
 
-  fill(0, 124, VW, 40, "rgba(28,34,64,0.94)");
+  fill(0, 124, viewW, 40, "rgba(28,34,64,0.94)");
   let y = 138;
   lesson.lines.forEach((line) => {
-    y = wrap(line, VW / 2, y, VW - 24, 8, PAL.W);
+    y = wrap(line, viewW / 2, y, viewW - 24, 8, PAL.W);
   });
 
-  fill(0, 164, VW, 16, "#2f3f6e");
-  fill(0, 163, VW, 1, PAL.K);
+  fill(0, 164, viewW, 16, "#2f3f6e");
+  fill(0, 163, viewW, 1, PAL.K);
   if (Math.floor(time * 2) % 2 === 0) {
     const prompt = introIdx >= LESSONS.length - 1 ? "Espaço: ver o mapa" : "Espaço / toque";
-    text(prompt, VW / 2, 174, 8, PAL.P);
+    text(prompt, viewW / 2, 174, 8, PAL.P);
   }
 }
 
 function drawEnding() {
   const et = time - endingAt;
   // céu noite (slide 8)
-  fill(0, 0, VW, VH, "#1d2650");
+  fill(0, 0, viewW, VH, "#1d2650");
   for (let i = 0; i < 40; i++) {
-    if ((i + Math.floor(time * 1.5)) % 7) fill((i * 73) % VW, (i * 37) % 70 + 4, 1, 1, PAL.W);
+    if ((i + Math.floor(time * 1.5)) % 7) fill((i * 73) % viewW, (i * 37) % 70 + 4, 1, 1, PAL.W);
   }
   // lua crescente na posição/proporção do slide
   disc(284, 27, 10, PAL.L);
   disc(289, 24, 9, "#1d2650");
 
   // chão na mesma altura do jogo (faixa fina de grama + terra até embaixo)
-  for (let x = 0; x < VW; x += T) {
+  for (let x = 0; x < viewW; x += T) {
     drawSprite(ctx, SPR.grass.f1, x, GROUND_Y, 0);
     for (let y = GROUND_Y + T; y < VH; y += T) {
       drawSprite(ctx, SPR.grass.dirt, x, y, 0);
@@ -2674,12 +2715,12 @@ function drawEnding() {
   }
 
   if (et > END_QUOTE_AT) {
-    fill(10, 28, VW - 20, 78, "rgba(28,34,64,0.92)");
-    const y1 = wrap(QUOTE, VW / 2, 40, VW - 36, 7, PAL.W);
-    text(QUOTE_TAG, VW / 2, y1 + 2, 7, PAL.Y);
-    wrap(QUOTE_SITE, VW / 2, y1 + 12, VW - 36, 6, PAL.C);
+    fill(10, 28, viewW - 20, 78, "rgba(28,34,64,0.92)");
+    const y1 = wrap(QUOTE, viewW / 2, 40, viewW - 36, 7, PAL.W);
+    text(QUOTE_TAG, viewW / 2, y1 + 2, 7, PAL.Y);
+    wrap(QUOTE_SITE, viewW / 2, y1 + 12, viewW - 36, 6, PAL.C);
     if (et > END_ADVANCE_AT && Math.floor(time * 2) % 2 === 0) {
-      text("Espaço / toque: cartões", VW / 2, VH - 10, 7, PAL.P);
+      text("Espaço / toque: cartões", viewW / 2, VH - 10, 7, PAL.P);
     }
   }
 }
@@ -2702,22 +2743,22 @@ function wrap(str, x, y, maxW, size, color) {
 }
 
 function drawCards() {
-  fill(0, 0, VW, VH, "#1d2650");
+  fill(0, 0, viewW, VH, "#1d2650");
   const c = CARDS[cardIdx];
-  text(`CARTÃO ${cardIdx + 1}/3`, VW / 2, 18, 7, PAL.Y);
-  text(c.title, VW / 2, 36, 9, PAL.W);
-  wrap(c.text, VW / 2, 56, VW - 28, 7, PAL.G);
-  text("Espaço / toque", VW / 2, VH - 12, 7, PAL.P);
+  text(`CARTÃO ${cardIdx + 1}/3`, viewW / 2, 18, 7, PAL.Y);
+  text(c.title, viewW / 2, 36, 9, PAL.W);
+  wrap(c.text, viewW / 2, 56, viewW - 28, 7, PAL.G);
+  text("Espaço / toque", viewW / 2, VH - 12, 7, PAL.P);
 }
 
 function drawDone() {
-  fill(0, 0, VW, VH, "#1d2650");
-  text("Vila acesa!", VW / 2, 28, 12, PAL.Y);
-  text(`Você levou ${delivered} de energia para a vila`, VW / 2, 48, 7, PAL.W);
-  const y1 = wrap(QUOTE, VW / 2, 64, VW - 28, 6, PAL.G);
-  text(QUOTE_TAG, VW / 2, y1 + 2, 7, PAL.Y);
-  wrap(QUOTE_SITE, VW / 2, y1 + 12, VW - 28, 6, PAL.C);
-  if (Math.floor(time * 2) % 2 === 0) text("Jogar de novo", VW / 2, VH - 12, 8, PAL.P);
+  fill(0, 0, viewW, VH, "#1d2650");
+  text("Vila acesa!", viewW / 2, 28, 12, PAL.Y);
+  text(`Você levou ${delivered} de energia para a vila`, viewW / 2, 48, 7, PAL.W);
+  const y1 = wrap(QUOTE, viewW / 2, 64, viewW - 28, 6, PAL.G);
+  text(QUOTE_TAG, viewW / 2, y1 + 2, 7, PAL.Y);
+  wrap(QUOTE_SITE, viewW / 2, y1 + 12, viewW - 28, 6, PAL.C);
+  if (Math.floor(time * 2) % 2 === 0) text("Jogar de novo", viewW / 2, VH - 12, 8, PAL.P);
 }
 
 const MAP_NODES = [
@@ -2959,12 +3000,24 @@ function drawOverworld() {
 }
 
 function drawPhaseBanner() {
-  fill(36, 56, VW - 72, 26, "rgba(28,34,64,0.9)");
-  text("FASE CONCLUÍDA!", VW / 2, 74, 11, PAL.Y);
+  fill(Math.floor(viewW / 2) - 124, 56, 248, 26, "rgba(28,34,64,0.9)");
+  text("FASE CONCLUÍDA!", viewW / 2, 74, 11, PAL.Y);
 }
 
 function beginFrame() {
-  ctx.setTransform(viewScale, 0, 0, viewScale, 0, 0);
+  // menus/abertura são 320px — centraliza se a câmera estiver expandida
+  const fixed =
+    state === "opening" ||
+    state === "intro" ||
+    state === "ending" ||
+    state === "cards" ||
+    state === "done" ||
+    state === "map";
+  const ox = fixed && viewW > VW ? Math.floor((viewW - VW) / 2) : 0;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = "#0a0e18";
+  ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(viewScale, 0, 0, viewScale, ox * viewScale, 0);
   ctx.imageSmoothingEnabled = false;
 }
 
@@ -3037,10 +3090,12 @@ function draw() {
 }
 
 function drawPause() {
-  fill(0, 0, VW, VH, "rgba(11,13,28,0.72)");
-  fill(70, 58, VW - 140, 64, "rgba(28,34,64,0.95)");
-  text("Pausado", VW / 2, 84, 14, PAL.Y);
-  text("Continuar", VW / 2, 106, 8, PAL.W);
+  fill(0, 0, viewW, VH, "rgba(11,13,28,0.72)");
+  const pw = Math.min(180, viewW - 40);
+  const px = Math.floor((viewW - pw) / 2);
+  fill(px, 58, pw, 64, "rgba(28,34,64,0.95)");
+  text("Pausado", viewW / 2, 84, 14, PAL.Y);
+  text("Continuar", viewW / 2, 106, 8, PAL.W);
 }
 
 // atalho de debug: ?zone=B|C|tower|D|boss|map|map1|map2|ending|cards

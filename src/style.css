@@ -83,32 +83,57 @@ html:-webkit-full-screen .stage {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 14px;
   width: 100%;
   max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+/* título + canvas na mesma coluna — topbar sempre = largura do jogo */
+.frame {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .topbar {
   position: relative;
   z-index: 9;
-  display: grid;
-  grid-template-columns: 44px 1fr 44px;
+  display: flex;
   align-items: center;
-  width: min(100%, 720px);
+  justify-content: center;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 76px;
+  box-sizing: border-box;
+}
+
+.topbar-actions {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .gear {
-  grid-column: 3;
-  justify-self: end;
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 34px;
+  height: 34px;
   padding: 0;
   color: var(--ink);
   background: var(--bg-bot);
   border: 3px solid var(--bezel);
-  box-shadow: 3px 3px 0 0 var(--line);
+  box-shadow: 2px 2px 0 0 var(--line);
   cursor: pointer;
 }
 
@@ -127,13 +152,14 @@ html:-webkit-full-screen .stage {
 
 .settings {
   position: absolute;
-  top: 52px;
-  right: 0;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
   z-index: 10;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  width: min(240px, calc(100vw - 32px));
+  width: min(240px, calc(100% - 24px));
   padding: 12px;
   color: var(--ink);
   background: var(--bg-bot);
@@ -187,12 +213,12 @@ html:-webkit-full-screen .stage {
 }
 
 .brand {
-  grid-column: 2;
   margin: 0;
-  font-size: clamp(1.2rem, 4vw, 2rem);
+  font-size: clamp(1.15rem, 3.6vw, 1.85rem);
   font-weight: 700;
   letter-spacing: 0.01em;
   text-align: center;
+  line-height: 1.1;
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 
@@ -275,6 +301,39 @@ body.is-gated .touch,
 body.is-gated .hint {
   visibility: hidden;
   pointer-events: none;
+}
+
+/* Zap + config: no começo e na pausa; some durante a fase */
+body.is-playing:not(.is-paused) .topbar-actions {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+body.is-playing:not(.is-paused) .settings {
+  display: none !important;
+}
+
+.share-wa {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  color: #fff;
+  text-decoration: none;
+  background: #25d366;
+  border: 3px solid var(--bezel);
+  box-shadow: 2px 2px 0 0 var(--line);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.share-wa:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 0 var(--line);
+}
+
+.share-wa-ico {
+  display: block;
 }
 
 .play-gate-btn {
@@ -472,11 +531,55 @@ body.is-embed .stage {
   overflow: hidden;
 }
 
+body.is-embed .frame {
+  gap: 0;
+  max-width: 100%;
+}
+
 body.is-embed .bezel {
   padding: 0;
   background: transparent;
   box-shadow: none;
   max-width: 100%;
+}
+
+body.is-embed .topbar {
+  position: absolute;
+  top: max(6px, env(safe-area-inset-top, 0));
+  right: max(6px, env(safe-area-inset-right, 0));
+  z-index: 9;
+  width: auto;
+  min-height: 0;
+  padding: 0;
+  pointer-events: none;
+  justify-content: flex-end;
+}
+
+body.is-embed .topbar-actions {
+  position: static;
+  transform: none;
+  pointer-events: auto;
+  gap: 6px;
+}
+
+body.is-embed .topbar .gear,
+body.is-embed .topbar .share-wa {
+  width: 34px;
+  height: 34px;
+  border-width: 2px;
+  box-shadow: none;
+}
+
+body.is-embed .topbar .gear {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.55);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+body.is-embed .settings {
+  pointer-events: auto;
 }
 
 @media (hover: none) and (pointer: coarse) {
@@ -572,6 +675,12 @@ body.is-immersive .hint {
   display: none !important;
 }
 
+body.is-immersive .frame {
+  width: auto;
+  max-width: 100%;
+  gap: 0;
+}
+
 body.is-immersive .stage,
 body.is-touch.is-land .stage {
   gap: 0;
@@ -596,32 +705,68 @@ body.is-immersive .bezel {
   overflow: visible;
 }
 
+/* estilo Super Flávio: canvas colado no meio, controles por cima */
+body.is-immersive .frame {
+  position: relative;
+  margin: auto;
+}
+
+body.is-immersive canvas {
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
 body.is-immersive .topbar {
   position: fixed;
   top: max(6px, env(safe-area-inset-top, 0));
   right: max(6px, env(safe-area-inset-right, 0));
+  left: auto;
   z-index: 9;
   width: auto;
+  max-width: none;
+  min-height: 0;
   padding: 0;
+  margin: 0;
   pointer-events: none;
+  justify-content: flex-end;
+  overflow: visible;
+}
+
+body.is-immersive .topbar-actions {
+  position: static;
+  transform: none;
+  pointer-events: auto;
+  gap: 6px;
+}
+
+body.is-immersive .topbar .gear,
+body.is-immersive .topbar .share-wa {
+  width: 34px;
+  height: 34px;
+  border-width: 2px;
+  box-shadow: none;
 }
 
 body.is-immersive .topbar .gear {
-  pointer-events: auto;
-  grid-column: 1;
-  width: 36px;
-  height: 36px;
   color: #fff;
   background: rgba(255, 255, 255, 0.22);
-  border: 2px solid rgba(255, 255, 255, 0.55);
-  box-shadow: none;
+  border-color: rgba(255, 255, 255, 0.55);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
 }
 
+body.is-immersive .topbar .share-wa {
+  background: #25d366;
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+body.is-immersive .share-wa-ico {
+  width: 18px;
+  height: 18px;
+}
+
 body.is-immersive .settings {
-  top: 44px;
-  right: 0;
   pointer-events: auto;
 }
 
@@ -676,53 +821,55 @@ body.is-immersive.is-touch.is-playing .touch {
 
 body.is-immersive .touch .dpad {
   position: absolute;
-  left: max(10px, env(safe-area-inset-left, 0));
-  bottom: max(10px, env(safe-area-inset-bottom, 0));
+  left: max(16px, calc(env(safe-area-inset-left, 0) + 8px));
+  bottom: max(14px, calc(env(safe-area-inset-bottom, 0) + 8px));
   display: flex;
-  gap: 10px;
+  gap: clamp(12px, 4vmin, 22px);
   pointer-events: none;
 }
 
 body.is-immersive .touch button {
   pointer-events: auto;
-  width: 52px;
-  height: 52px;
-  color: rgba(255, 255, 255, 0.95);
-  font-size: 1.2rem;
-  background: rgba(255, 255, 255, 0.14);
-  border: 2px solid rgba(255, 255, 255, 0.38);
+  width: clamp(52px, 15vmin, 72px);
+  height: clamp(52px, 15vmin, 72px);
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 1.15rem;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+  background: rgba(0, 0, 0, 0.14);
+  border: 2px solid rgba(255, 255, 255, 0.55);
   border-radius: 50%;
-  box-shadow: none;
-  backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.22),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.22);
 }
 
 body.is-immersive .touch button.on {
   transform: scale(0.94);
-  background: rgba(255, 255, 255, 0.32);
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.8);
   box-shadow: none;
 }
 
 body.is-immersive .touch button.pause {
   position: absolute;
   left: max(10px, env(safe-area-inset-left, 0));
-  top: max(6px, env(safe-area-inset-top, 0));
-  width: 36px;
-  height: 36px;
-  font-size: 0.85rem;
+  top: max(8px, calc(env(safe-area-inset-top, 0) + 4px));
+  width: clamp(40px, 11vmin, 52px);
+  height: clamp(40px, 11vmin, 52px);
+  font-size: 0.8rem;
 }
 
 body.is-immersive .touch button.jump {
   position: absolute;
-  right: max(14px, env(safe-area-inset-right, 0));
-  bottom: max(12px, env(safe-area-inset-bottom, 0));
-  width: 68px;
-  height: 68px;
+  right: max(16px, calc(env(safe-area-inset-right, 0) + 8px));
+  bottom: max(14px, calc(env(safe-area-inset-bottom, 0) + 8px));
+  width: clamp(62px, 18vmin, 84px);
+  height: clamp(62px, 18vmin, 84px);
   font-size: 0.72rem;
   font-weight: 700;
-  color: #1c2240;
-  background: rgba(255, 204, 61, 0.72);
-  border-color: rgba(255, 255, 255, 0.5);
+  color: rgba(255, 255, 255, 0.9);
+  background: rgba(0, 0, 0, 0.18);
+  border-color: rgba(255, 255, 255, 0.6);
 }
 
 body.is-immersive .touch button.jump::before {

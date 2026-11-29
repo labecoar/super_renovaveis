@@ -14,27 +14,43 @@
 </head>
 <body>
   <main class="stage">
-    <div class="topbar">
-      <h1 class="brand">As Super <span>Renováveis</span></h1>
-      <button type="button" class="gear" aria-label="Configurações" aria-expanded="false" aria-controls="settings">
-        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-          <path fill="currentColor" d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.2 7.2 0 0 0-1.63-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.59.22-1.13.54-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.4.31.6.22l2.39-.96c.5.4 1.04.72 1.63.94l.36 2.54c.05.24.26.42.5.42h3.84c.24 0 .45-.18.5-.42l.36-2.54c.59-.22 1.13-.54 1.63-.94l2.39.96c.22.09.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/>
-        </svg>
-      </button>
-    </div>
-    <div class="settings" id="settings" hidden>
-      <p class="settings-title">Configurações</p>
-      <div class="settings-row">
-        <span>Som</span>
-        <button type="button" class="sound" aria-pressed="true">Ligado</button>
+    <div class="frame">
+      <div class="topbar">
+        <h1 class="brand">As Super <span>Renováveis</span></h1>
+        <div class="topbar-actions">
+          <a
+            class="share-wa"
+            id="share-wa"
+            href="https://wa.me/?text=Joga%20As%20Super%20Renov%C3%A1veis!%20https%3A%2F%2Fsuperrenovaveis.vercel.app"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Compartilhar no WhatsApp"
+          >
+            <svg class="share-wa-ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path fill="currentColor" d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2zm0 1.82c2.17 0 4.2.85 5.73 2.38a8.07 8.07 0 0 1 2.37 5.72c0 4.46-3.63 8.1-8.1 8.1-1.42 0-2.8-.37-4.02-1.07l-.29-.17-3.12.82.83-3.04-.19-.31a8.08 8.08 0 0 1-1.24-4.33c0-4.47 3.64-8.1 8.1-8.1zm4.52 10.32c-.25-.12-1.47-.72-1.7-.8-.23-.09-.39-.12-.56.12-.16.25-.64.8-.79.96-.14.17-.29.19-.54.06-.25-.12-1.05-.39-2-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.02-.38.11-.51.11-.11.25-.29.37-.43.12-.14.16-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.35-.76-1.85-.2-.48-.4-.42-.56-.42h-.48c-.17 0-.43.06-.66.31-.22.25-.87.85-.87 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.74 1.78.77 2.22.76 2.61.71.4-.04 1.28-.52 1.46-1.03.18-.5.18-.93.12-1.02-.05-.09-.22-.15-.47-.27z"/>
+            </svg>
+          </a>
+          <button type="button" class="gear" aria-label="Configurações" aria-expanded="false" aria-controls="settings">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path fill="currentColor" d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.2 7.2 0 0 0-1.63-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.59.22-1.13.54-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12-.64l1.92 3.32c.13.22.4.31.6.22l2.39-.96c.5.4 1.04.72 1.63.94l.36 2.54c.05.24.26.42.5.42h3.84c.24 0 .45-.18.5-.42l.36-2.54c.59-.22 1.13-.54 1.63-.94l2.39.96c.22.09.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/>
+            </svg>
+          </button>
+        </div>
       </div>
-      <p class="settings-note">Atalho: tecla M</p>
-      <button type="button" class="settings-close">Fechar</button>
-    </div>
-    <div class="bezel">
-      <canvas id="c" width="640" height="360" aria-label="As Super Renováveis"></canvas>
-      <div class="play-gate" id="play-gate">
-        <button type="button" class="play-gate-btn" id="play-gate-btn">Jogar</button>
+      <div class="bezel">
+        <canvas id="c" width="640" height="360" aria-label="As Super Renováveis"></canvas>
+        <div class="play-gate" id="play-gate">
+          <button type="button" class="play-gate-btn" id="play-gate-btn">Jogar</button>
+        </div>
+        <div class="settings" id="settings" hidden>
+          <p class="settings-title">Configurações</p>
+          <div class="settings-row">
+            <span>Som</span>
+            <button type="button" class="sound" aria-pressed="true">Ligado</button>
+          </div>
+          <p class="settings-note">Atalho: tecla M</p>
+          <button type="button" class="settings-close">Fechar</button>
+        </div>
       </div>
     </div>
     <div class="orient-hint" id="orient-hint" hidden aria-live="polite">
